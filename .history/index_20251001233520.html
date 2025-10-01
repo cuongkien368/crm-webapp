@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>CRM Mini Full</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    nav { margin-bottom: 20px; }
+    nav button { margin-right: 10px; padding: 8px 16px; }
+    section { display: none; }
+    section.active { display: block; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f5f5f5; }
+    .actions button { margin-right: 5px; }
+    .form-popup {
+      display: none; position: fixed; top: 20%; left: 50%; transform: translate(-50%, 0);
+      border: 1px solid #ccc; background: #fff; padding: 20px; z-index: 10;
+    }
+    .form-popup input { display: block; margin-bottom: 10px; width: 300px; padding: 5px; }
+    .overlay {
+      display: none; position: fixed; top: 0; left:0; width:100%; height:100%;
+      background: rgba(0,0,0,0.4); z-index: 5;
+    }
+  </style>
+</head>
+<body>
+  <h1>CRM Mini Full</h1>
+  <nav>
+    <button onclick="showTab('customers')">Khách hàng</button>
+    <button onclick="showTab('suppliers')">Nhà cung cấp</button>
+    <button onclick="showTab('products')">Sản phẩm</button>
+  </nav>
+
+  <!-- Customers -->
+  <section id="customers" class="active">
+    <h2>Khách hàng <button onclick="openForm('customers')">Thêm mới</button></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Mã KH</th><th>Tên</th><th>Địa chỉ</th><th>Liên hệ</th><th>Ghi chú</th><th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody id="customersBody"></tbody>
+    </table>
+  </section>
+
+  <!-- Suppliers -->
+  <section id="suppliers">
+    <h2>Nhà cung cấp <button onclick="openForm('suppliers')">Thêm mới</button></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Mã NCC</th><th>Tên</th><th>Địa chỉ</th><th>Liên hệ</th><th>Sản phẩm</th><th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody id="suppliersBody"></tbody>
+    </table>
+  </section>
+
+  <!-- Products -->
+  <section id="products">
+    <h2>Sản phẩm <button onclick="openForm('products')">Thêm mới</button></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Mã SP</th><th>Tên</th><th>Quy cách</th><th>Đóng gói</th><th>Ghi chú</th><th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody id="productsBody"></tbody>
+    </table>
+  </section>
+
+  <!-- Form Popup -->
+  <div class="overlay" id="overlay"></div>
+  <div class="form-popup" id="formPopup">
+    <h3 id="formTitle"></h3>
+    <input type="hidden" id="editId">
+    <input type="hidden" id="formType">
+    <input type="text" id="code" placeholder="Mã">
+    <input type="text" id="name" placeholder="Tên">
+    <input type="text" id="address" placeholder="Địa chỉ / Quy cách / SP">
+    <input type="text" id="contact" placeholder="Liên hệ / Bao bì / Ghi chú">
+    <input type="text" id="note" placeholder="Ghi chú thêm / SP / Nhà cung cấp">
+    <button onclick="submitForm()">Lưu</button>
+    <button onclick="closeForm()">Hủy</button>
+  </div>
+
+  <script>
+    const API = "http://localhost:3000/api";
+
+    function showTab(id) {
+      document.querySelectorAll("section").forEach(sec => sec.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      loadData(id);
+    }
+
+    // --------------- Load Data ----------------
+    async function loadData(type) {
+      const res = await fetch(`${API}/${type}`);
+      const data = await res.json();
+      const tbody = document.getElementById(type + "Body");
+      tbody.innerHTML = "";
+
+      data.forEach(item => {
+        let tr = document.createElement("tr");
+
+        if (type === "customers") {
+          tr.innerHTML = `
+            <td>${item.code}</td><td>${item.name}</td><td>${item.address}</td>
+            <td>${item.contact}</td><td>${item.note}</td>
+            <td class="actions">
+              <button onclick="openForm('${type}', ${item.id})">Sửa</button>
+              <button onclick="deleteItem('${type}', ${item.id})">Xóa</button>
+            </td>`;
+        }
+
+        if (type === "suppliers") {
+          tr.innerHTML = `
+            <td>${item.code}</td><td>${item.name}</td><td>${item.address}</td>
+            <td>${item.contact}</td><td>${item.products || item.note || ''}</td>
+            <td class="actions">
+              <button onclick="openForm('${type}', ${item.id})">Sửa</button>
+              <button onclick="deleteItem('${type}', ${item.id})">Xóa</button>
+            </td>`;
+        }
+
+        if (type === "products") {
+          tr.innerHTML = `
+            <td>${item.code}</td><td>${item.name}</td><td>${item.specs || item.address || ''}</td>
+            <td>${item.packaging || item.contact || ''}</td><td>${item.note || ''}</td>
+            <td class="actions">
+              <button onclick="openForm('${type}', ${item.id})">Sửa</button>
+              <button onclick="deleteItem('${type}', ${item.id})">Xóa</button>
+            </td>`;
+        }
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ---------------- Delete ----------------
+    async function deleteItem(type, id) {
+      if (!confirm("Bạn chắc chắn muốn xoá?")) return;
+      await fetch(`${API}/${type}/${id}`, { method: "DELETE" });
+      loadData(type);
+    }
+
+    // ---------------- Form ----------------
+    function openForm(type, id=null) {
+      document.getElementById('overlay').style.display = 'block';
+      document.getElementById('formPopup').style.display = 'block';
+      document.getElementById('formType').value = type;
+      document.getElementById('formTitle').innerText = id ? "Sửa " + type : "Thêm mới " + type;
+
+      if(id){
+        // Edit mode: fetch current data
+        fetch(`${API}/${type}/${id}`).then(res=>res.json()).then(item=>{
+          document.getElementById('editId').value = id;
+          document.getElementById('code').value = item.code || '';
+          document.getElementById('name').value = item.name || '';
+          document.getElementById('address').value = item.address || item.specs || '';
+          document.getElementById('contact').value = item.contact || item.packaging || '';
+          document.getElementById('note').value = item.note || item.products || '';
+        });
+      } else {
+        document.getElementById('editId').value = '';
+        document.getElementById('code').value = '';
+        document.getElementById('name').value = '';
+        document.getElementById('address').value = '';
+        document.getElementById('contact').value = '';
+        document.getElementById('note').value = '';
+      }
+    }
+
+    function closeForm() {
+      document.getElementById('overlay').style.display = 'none';
+      document.getElementById('formPopup').style.display = 'none';
+    }
+
+    // ---------------- Submit ----------------
+    async function submitForm() {
+      const id = document.getElementById('editId').value;
+      const type = document.getElementById('formType').value;
+
+      const data = {
+        code: document.getElementById('code').value,
+        name: document.getElementById('name').value,
+        address: document.getElementById('address').value,
+        contact: document.getElementById('contact').value,
+        note: document.getElementById('note').value
+      };
+
+      if(id){ // PUT
+        await fetch(`${API}/${type}/${id}`, {
+          method: "PUT",
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(data)
+        });
+      } else { // POST
+        await fetch(`${API}/${type}`, {
+          method: "POST",
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(data)
+        });
+      }
+
+      closeForm();
+      loadData(type);
+    }
+
+    // Load tab mặc định
+    showTab('customers');
+  </script>
+</body>
+</html>

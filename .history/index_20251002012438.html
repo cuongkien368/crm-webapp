@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CRM Mini</title>
+<style>
+body{font-family:sans-serif;margin:20px}
+table{border-collapse:collapse;width:100%;margin-bottom:20px}
+table,th,td{border:1px solid #aaa}
+th,td{padding:5px;text-align:left}
+input,select,button{margin:3px}
+</style>
+</head>
+<body>
+<h2>CRM Mini</h2>
+
+<h3>Customers</h3>
+<input id="customerCode" placeholder="Code">
+<input id="customerName" placeholder="Name">
+<input id="customerAddress" placeholder="Address">
+<input id="customerContact" placeholder="Contact">
+<input id="customerNote" placeholder="Note">
+<button onclick="addCustomer()">Add</button>
+<table id="customerTable"><thead><tr><th>ID</th><th>Code</th><th>Name</th><th>Address</th><th>Contact</th><th>Note</th><th>Actions</th></tr></thead><tbody></tbody></table>
+
+<h3>Suppliers</h3>
+<input id="supplierCode" placeholder="Code">
+<input id="supplierName" placeholder="Name">
+<input id="supplierAddress" placeholder="Address">
+<input id="supplierContact" placeholder="Contact">
+<input id="supplierProducts" placeholder="Products">
+<input id="supplierNote" placeholder="Note">
+<button onclick="addSupplier()">Add</button>
+<table id="supplierTable"><thead><tr><th>ID</th><th>Code</th><th>Name</th><th>Address</th><th>Contact</th><th>Products</th><th>Note</th><th>Actions</th></tr></thead><tbody></tbody></table>
+
+<script>
+const API='http://localhost:3000/api';
+
+// --- Customers ---
+function loadCustomers(){
+  fetch(`${API}/customers`).then(r=>r.json()).then(data=>{
+    const tbody = document.querySelector('#customerTable tbody');
+    tbody.innerHTML='';
+    data.forEach(c=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${c.id}</td><td>${c.code}</td><td>${c.name}</td><td>${c.address}</td><td>${c.contact}</td><td>${c.note}</td>
+      <td><button onclick="deleteCustomer(${c.id})">Delete</button></td>`;
+      tbody.appendChild(tr);
+    });
+  });
+}
+function addCustomer(){
+  const code=document.getElementById('customerCode').value;
+  const name=document.getElementById('customerName').value;
+  const address=document.getElementById('customerAddress').value;
+  const contact=document.getElementById('customerContact').value;
+  const note=document.getElementById('customerNote').value;
+  fetch(`${API}/customers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name,address,contact,note})})
+  .then(()=>loadCustomers());
+}
+function deleteCustomer(id){
+  fetch(`${API}/customers/${id}`,{method:'DELETE'}).then(()=>loadCustomers());
+}
+loadCustomers();
+
+// --- Suppliers ---
+function loadSuppliers(){
+  fetch(`${API}/suppliers`).then(r=>r.json()).then(data=>{
+    const tbody = document.querySelector('#supplierTable tbody');
+    tbody.innerHTML='';
+    data.forEach(s=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${s.id}</td><td>${s.code}</td><td>${s.name}</td><td>${s.address}</td><td>${s.contact}</td><td>${s.products}</td><td>${s.note}</td>
+      <td><button onclick="deleteSupplier(${s.id})">Delete</button></td>`;
+      tbody.appendChild(tr);
+    });
+  });
+}
+function addSupplier(){
+  const code=document.getElementById('supplierCode').value;
+  const name=document.getElementById('supplierName').value;
+  const address=document.getElementById('supplierAddress').value;
+  const contact=document.getElementById('supplierContact').value;
+  const products=document.getElementById('supplierProducts').value;
+  const note=document.getElementById('supplierNote').value;
+  fetch(`${API}/suppliers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name,address,contact,products,note})})
+  .then(()=>loadSuppliers());
+}
+function deleteSupplier(id){
+  fetch(`${API}/suppliers/${id}`,{method:'DELETE'}).then(()=>loadSuppliers());
+}
+loadSuppliers();
+</script>
+</body>
+</html>

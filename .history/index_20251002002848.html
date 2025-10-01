@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mini CRM</title>
+<style>
+  body { font-family: Arial; margin: 20px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+  th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  th { background: #eee; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  button { margin-right: 5px; }
+  input[type=text] { width: 200px; margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<h1>Mini CRM</h1>
+
+<!-- Tabs -->
+<button onclick="showTab('customers')">Customers</button>
+<button onclick="showTab('suppliers')">Suppliers</button>
+<button onclick="showTab('products')">Products</button>
+<button onclick="showTab('pricing')">Pricing</button>
+<button onclick="showTab('requests')">Requests</button>
+
+<!-- Tabs Content -->
+<div id="customers" class="tab"></div>
+<div id="suppliers" class="tab"></div>
+<div id="products" class="tab"></div>
+<div id="pricing" class="tab"></div>
+<div id="requests" class="tab"></div>
+
+<!-- Form Modal -->
+<div id="formModal" style="display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%); background:#fff; border:1px solid #ccc; padding:20px; z-index:100; max-height:80%; overflow:auto;">
+  <h3 id="formTitle"></h3>
+  <input type="hidden" id="editId">
+  <div id="formFields"></div>
+  <button onclick="submitForm()">Save</button>
+  <button onclick="closeForm()">Cancel</button>
+</div>
+
+<script>
+const API = 'http://localhost:3000/api';
+let currentTab = 'customers';
+let tables = ['customers','suppliers','products','pricing','requests'];
+
+// Field configs
+const fields = {
+  customers:['code','name','address','contact','note'],
+  suppliers:['code','name','address','contact','products','note'],
+  products:['code','name','specs','packaging','note'],
+  pricing:['productCode','supplierCode','purchasePrice','currency','MOQ','shippingCost','deliveryTime','note'],
+  requests:['quoteCode','customerCode','productCode','supplierCode','quantity','quotedPrice','dateCreated','status']
+};
+
+// Show Tab
+function showTab(tab){
+  currentTab = tab;
+  tables.forEach(t=>{
+    document.getElementById(t).classList.remove('active');
+  });
+  document.getElementById(tab).classList.add('active');
+  loadData(tab);
+}
+
+// Load Data
+async function loadData(tab){
+  const res = await fetch(`${API}/${tab}`);
+  const data = await res.json();
+
+  // Search input
+  let html = `<label>Search:</label>
+<input type="text" id="searchInput" oninput="filterTable()"><br><br>
+<button onclick="openForm('${tab}')">Add New</button><table><tr>`;
+  fields[tab].forEach(f=>{ html += `<th>${f}</th>`; });
+  html += `<th>Actions</th></tr>`;
+  
+  data.forEach(item=>{
+    html += '<tr>';
+    fields[tab].forEach(f=> html += `<td>${item[f]||''}</td>`);
+    html += `<td>
+      <button onclick="openForm('${tab}',${item.id})">Edit</button>
+      <button onclick="deleteItem('${tab}',${item.id})">Delete</button>
+    </td></tr>`;
+  });
+  html += '</table>';
+  document.getElementById(tab).innerHTML = html;
+}
+
+// Filter table
+function filterTable(){
+  const input = document.getElementById('searchInput').value.toLowerCase();
+  const rows = document.querySelectorAll(`#${currentTab} table tr`);
+  rows.forEach((row,i)=>{
+    if(i===0) return; // header
+    const text = row.innerText.toLowerCase();
+    row.style.display = text.includes(input) ? '' : 'none';
+  });
+}
+
+// Open Form
+async function openForm(tab,id=null){
+  document.getElementById('formTitle').innerText = id ? `Edit ${tab}` : `Add New ${tab}`;
+  document.getElementById('editId').value = id || '';
+  let html = '';
+
+  // Load related data for autocomplete
+  let products=[], suppliers=[], customers=[];
+  if(tab==='pricing' || tab==='requests'){
+    const resP = await fetch(`${API}/products`); products = await resP.json();
+    const resS = await fetch(`${API}/suppliers`); suppliers = await resS.json();
+  }
+  if(tab==='requests'){
+    const resC = await fetch(`${API}/customers`); customers = await resC.json();
+  }
+
+  for(let f of fields[tab]){
+    if(tab==='pricing' && f==='productCode'){
+      html += `<label>${f}:</label>
+      <input list="productsList" id="${f}"><datalist id="productsList"></datalist><br>`;
+      const list = document.getElementById('productsList');
+      products.forEach(p=>{ list.appendChild(new Option(p.name,p.code)); });
+    } else if(tab==='pricing' && f==='supplierCode'){
+      html += `<label>${f}:</label>
+      <input list="suppliersList" id="${f}"><datalist id="suppliersList"></datalist><br>`;
+      const list = document.getElementById('suppliersList');
+      suppliers.forEach(s=>{ list.appendChild(new Option(s.name,s.code)); });
+    } else if(tab==='requests' && f==='customerCode'){
+      html += `<label>${f}:</label>
+      <input list="customersList" id="${f}"><datalist id="customersList"></datalist><br>`;
+      const list = document.getElementById('customersList');
+      customers.forEach(c=>{ list.appendChild(new Option(c.name,c.code)); });
+    } else if(tab==='requests' && f==='productCode'){
+      html += `<label>${f}:</label>
+      <input list="productsListReq" id="${f}"><datalist id="productsListReq"></datalist><br>`;
+      const list = document.getElementById('productsListReq');
+      products.forEach(p=>{ list.appendChild(new Option(p.name,p.code)); });
+    } else if(tab==='requests' && f==='supplierCode'){
+      html += `<label>${f}:</label>
+      <input list="suppliersListReq" id="${f}"><datalist id="suppliersListReq"></datalist><br>`;
+      const list = document.getElementById('suppliersListReq');
+      suppliers.forEach(s=>{ list.appendChild(new Option(s.name,s.code)); });
+    } else {
+      html += `<label>${f}:</label><input id="${f}" type="text"><br>`;
+    }
+  }
+
+  document.getElementById('formFields').innerHTML = html;
+
+  // Load data if edit
+  if(id){
+    const res = await fetch(`${API}/${tab}/${id}`);
+    const item = await res.json();
+    fields[tab].forEach(f=>{
+      const el = document.getElementById(f);
+      if(el) el.value = item[f] || '';
+    });
+  }
+
+  document.getElementById('formModal').style.display='block';
+}
+
+// Submit Form
+async function submitForm(){
+  const tab = currentTab;
+  const id = document.getElementById('editId').value;
+  const obj = {};
+  fields[tab].forEach(f=>{
+    const el = document.getElementById(f);
+    if(el) obj[f] = el.value;
+  });
+  if(id){
+    await fetch(`${API}/${tab}/${id}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(obj)});
+  } else {
+    await fetch(`${API}/${tab}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(obj)});
+  }
+  closeForm();
+  loadData(tab);
+}
+
+// Delete Item
+async function deleteItem(tab,id){
+  if(confirm("Bạn có chắc muốn xóa?")){
+    await fetch(`${API}/${tab}/${id}`, {method:'DELETE'});
+    loadData(tab);
+  }
+}
+
+// Close Form
+function closeForm(){ document.getElementById('formModal').style.display='none'; }
+
+// Init
+showTab('customers');
+</script>
+</body>
+</html>

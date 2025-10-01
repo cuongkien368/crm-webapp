@@ -1,0 +1,214 @@
+
+
+const express = require('express');
+const sqlite3 = require('sqlite3').verbose();
+const bodyParser = require('body-parser');
+const cors = require('cors');
+const app = express();
+app.use(cors());
+app.use(bodyParser.json());
+const db = new sqlite3.Database('./crm.sqlite');
+
+db.serialize(()=>{
+  // Customers
+  db.run(`CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE,
+    name TEXT,
+    address TEXT,
+    contact TEXT,
+    note TEXT
+  )`);
+
+  // Suppliers
+  db.run(`CREATE TABLE IF NOT EXISTS suppliers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE,
+    name TEXT,
+    address TEXT,
+    contact TEXT,
+    products TEXT,
+    note TEXT
+  )`);
+
+  // Products
+  db.run(`CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE,
+    name TEXT,
+    specs TEXT,
+    packaging TEXT,
+    note TEXT
+  )`);
+
+  // Pricing
+  db.run(`CREATE TABLE IF NOT EXISTS pricing (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    productCode TEXT,
+    supplierCode TEXT,
+    purchasePrice REAL,
+    currency TEXT,
+    MOQ INTEGER,
+    shippingCost REAL,
+    deliveryTime TEXT,
+    note TEXT
+  )`);
+
+  // Requests
+  db.run(`CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quoteCode TEXT UNIQUE,
+    customerCode TEXT,
+    productCode TEXT,
+    supplierCode TEXT,
+    quantity INTEGER,
+    quotedPrice REAL,
+    dateCreated TEXT,
+    status TEXT
+  )`);
+});
+
+
+// ----------------- CREATE TABLES -----------------
+db.serialize(() => {
+  // Customers
+  db.run(`CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT, name TEXT, address TEXT, contact TEXT, note TEXT
+  )`);
+  // Suppliers
+  db.run(`CREATE TABLE IF NOT EXISTS suppliers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT, name TEXT, address TEXT, contact TEXT, products TEXT, note TEXT
+  )`);
+  // Products
+  db.run(`CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT, name TEXT, specs TEXT, packaging TEXT, note TEXT
+  )`);
+  // Pricing
+  db.run(`CREATE TABLE IF NOT EXISTS pricing (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    productCode TEXT,
+    supplierCode TEXT,
+    purchasePrice REAL,
+    currency TEXT,
+    MOQ INTEGER,
+    shippingCost REAL,
+    deliveryTime TEXT,
+    note TEXT
+  )`);
+  // Requests
+  db.run(`CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quoteCode TEXT,
+    customerCode TEXT,
+    productCode TEXT,
+    supplierCode TEXT,
+    quantity INTEGER,
+    quotedPrice REAL,
+    dateCreated TEXT,
+    status TEXT
+  )`);
+});
+
+db.serialize(()=>{
+  db.run("PRAGMA foreign_keys = ON");
+
+  // Customers
+  db.run(`CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE,
+    name TEXT,
+    address TEXT,
+    contact TEXT,
+    note TEXT
+  )`);
+
+  // Suppliers
+  db.run(`CREATE TABLE IF NOT EXISTS suppliers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE,
+    name TEXT,
+    address TEXT,
+    contact TEXT,
+    products TEXT,
+    note TEXT
+  )`);
+
+  // Products
+  db.run(`CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE,
+    name TEXT,
+    specs TEXT,
+    packaging TEXT,
+    note TEXT
+  )`);
+
+  // Pricing
+  db.run(`CREATE TABLE IF NOT EXISTS pricing (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    productCode TEXT,
+    supplierCode TEXT,
+    purchasePrice REAL,
+    currency TEXT,
+    MOQ INTEGER,
+    shippingCost REAL,
+    deliveryTime TEXT,
+    note TEXT,
+    FOREIGN KEY (productCode) REFERENCES products(code),
+    FOREIGN KEY (supplierCode) REFERENCES suppliers(code)
+  )`);
+
+  // Requests
+  db.run(`CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quoteCode TEXT UNIQUE,
+    customerCode TEXT,
+    productCode TEXT,
+    supplierCode TEXT,
+    quantity INTEGER,
+    quotedPrice REAL,
+    dateCreated TEXT,
+    status TEXT,
+    FOREIGN KEY (customerCode) REFERENCES customers(code),
+    FOREIGN KEY (productCode) REFERENCES products(code),
+    FOREIGN KEY (supplierCode) REFERENCES suppliers(code)
+  )`);
+});
+
+
+
+
+// ----------------- GENERIC CRUD FUNCTION -----------------
+function crudRoutes(table, fields){
+  // GET all
+  app.get(`/api/${table}`, (req,res)=>db.all(`SELECT * FROM ${table}`, (err,rows)=>res.json(rows)));
+  // GET single
+  app.get(`/api/${table}/:id`, (req,res)=>db.get(`SELECT * FROM ${table} WHERE id=?`, [req.params.id], (err,row)=>res.json(row)));
+  // POST
+  app.post(`/api/${table}`, (req,res)=>{
+    const vals = fields.map(f=>req.body[f]);
+    db.run(`INSERT INTO ${table} (${fields.join(',')}) VALUES (${fields.map(_=>'?').join(',')})`,
+      vals, function(err){ res.json({ok:true,id:this.lastID}); });
+  });
+  // PUT
+  app.put(`/api/${table}/:id`, (req,res)=>{
+    const vals = fields.map(f=>req.body[f]);
+    db.run(`UPDATE ${table} SET ${fields.map(f=>f+'=?').join(',')} WHERE id=?`,
+      [...vals, req.params.id], function(err){ res.json({ok:true}); });
+  });
+  // DELETE
+  app.delete(`/api/${table}/:id`, (req,res)=>db.run(`DELETE FROM ${table} WHERE id=?`, [req.params.id], function(err){ res.json({ok:true}); }));
+}
+
+// ----------------- ROUTES -----------------
+crudRoutes('customers',['code','name','address','contact','note']);
+crudRoutes('suppliers',['code','name','address','contact','products','note']);
+crudRoutes('products',['code','name','specs','packaging','note']);
+crudRoutes('pricing',['productCode','supplierCode','purchasePrice','currency','MOQ','shippingCost','deliveryTime','note']);
+crudRoutes('requests',['quoteCode','customerCode','productCode','supplierCode','quantity','quotedPrice','dateCreated','status']);
+
+// ----------------- START SERVER -----------------
+app.listen(3000, ()=>console.log('Server running at http://localhost:3000'));

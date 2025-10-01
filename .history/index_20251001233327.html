@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>CRM Mini App</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    nav { margin-bottom: 20px; }
+    nav button { margin-right: 10px; padding: 8px 16px; }
+    section { display: none; }
+    section.active { display: block; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f5f5f5; }
+    .actions button { margin-right: 5px; }
+  </style>
+</head>
+<body>
+  <h1>CRM Mini</h1>
+  <nav>
+    <button onclick="showTab('customers')">Khách hàng</button>
+    <button onclick="showTab('suppliers')">Nhà cung cấp</button>
+    <button onclick="showTab('products')">Sản phẩm</button>
+  </nav>
+
+  <!-- Customers -->
+  <section id="customers" class="active">
+    <h2>Khách hàng</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Mã KH</th><th>Tên</th><th>Địa chỉ</th><th>Liên hệ</th><th>Ghi chú</th><th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody id="customersBody"></tbody>
+    </table>
+  </section>
+
+  <!-- Suppliers -->
+  <section id="suppliers">
+    <h2>Nhà cung cấp</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Mã NCC</th><th>Tên</th><th>Địa chỉ</th><th>Liên hệ</th><th>Sản phẩm cung cấp</th><th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody id="suppliersBody"></tbody>
+    </table>
+  </section>
+
+  <!-- Products -->
+  <section id="products">
+    <h2>Sản phẩm</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Mã SP</th><th>Tên SP</th><th>Quy cách</th><th>Đóng gói</th><th>Ghi chú</th><th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody id="productsBody"></tbody>
+    </table>
+  </section>
+
+  <script>
+    function showTab(id) {
+      document.querySelectorAll("section").forEach(sec => sec.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    async function loadData(type) {
+      const res = await fetch(`http://localhost:3000/api/${type}`);
+      const data = await res.json();
+
+      const tbody = document.getElementById(type + "Body");
+      tbody.innerHTML = "";
+
+      data.forEach(item => {
+        let tr = document.createElement("tr");
+
+        if (type === "customers") {
+          tr.innerHTML = `
+            <td>${item.code}</td>
+            <td>${item.name}</td>
+            <td>${item.address}</td>
+            <td>${item.contact}</td>
+            <td>${item.note}</td>
+            <td class="actions">
+              <button onclick="deleteItem('${type}', ${item.id})">Xóa</button>
+              <button onclick="editItem('${type}', ${item.id})">Sửa</button>
+            </td>`;
+        }
+
+        if (type === "suppliers") {
+          tr.innerHTML = `
+            <td>${item.code}</td>
+            <td>${item.name}</td>
+            <td>${item.address}</td>
+            <td>${item.contact}</td>
+            <td>${item.products || ''}</td>
+            <td class="actions">
+              <button onclick="deleteItem('${type}', ${item.id})">Xóa</button>
+              <button onclick="editItem('${type}', ${item.id})">Sửa</button>
+            </td>`;
+        }
+
+        if (type === "products") {
+          tr.innerHTML = `
+            <td>${item.code}</td>
+            <td>${item.name}</td>
+            <td>${item.specs || ''}</td>
+            <td>${item.packaging || ''}</td>
+            <td>${item.note || ''}</td>
+            <td class="actions">
+              <button onclick="deleteItem('${type}', ${item.id})">Xóa</button>
+              <button onclick="editItem('${type}', ${item.id})">Sửa</button>
+            </td>`;
+        }
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function deleteItem(type, id) {
+      if (!confirm("Bạn chắc chắn muốn xoá?")) return;
+      await fetch(`http://localhost:3000/api/${type}/${id}`, { method: "DELETE" });
+      loadData(type);
+    }
+
+    function editItem(type, id) {
+      alert(`Chức năng sửa (${type}) cho ID = ${id} sẽ bổ sung sau.`);
+    }
+
+    // Load tất cả ngay từ đầu
+    loadData("customers");
+    loadData("suppliers");
+    loadData("products");
+  </script>
+</body>
+</html>

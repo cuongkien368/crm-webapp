@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Export Data CRM</title>
+<style>
+  body { font-family: Arial; margin: 20px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+  table, th, td { border: 1px solid #ccc; }
+  th, td { padding: 8px; text-align: left; }
+  input, button { padding: 5px; margin: 2px; }
+  h2 { margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<h1>Mini Export Data CRM</h1>
+
+<h2>Customers</h2>
+<table id="customersTable">
+  <thead>
+    <tr><th>Code</th><th>Name</th><th>Address</th><th>Contact</th><th>Note</th><th>Actions</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<h3>Add / Edit Customer</h3>
+<div>
+  <input type="text" id="c_code" placeholder="Code">
+  <input type="text" id="c_name" placeholder="Name">
+  <input type="text" id="c_address" placeholder="Address">
+  <input type="text" id="c_contact" placeholder="Contact">
+  <input type="text" id="c_note" placeholder="Note">
+  <button onclick="addCustomer()">Add</button>
+  <button onclick="updateCustomer()">Update</button>
+</div>
+
+<script>
+const apiUrl = 'http://localhost:3000/api/customers';
+let editCode = null;
+
+async function fetchCustomers(){
+  const res = await fetch(apiUrl);
+  const data = await res.json();
+  const tbody = document.querySelector('#customersTable tbody');
+  tbody.innerHTML = '';
+  data.forEach(c=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${c.code}</td><td>${c.name}</td><td>${c.address}</td><td>${c.contact}</td><td>${c.note}</td>
+      <td>
+        <button onclick="editCustomer('${c.code}','${c.name}','${c.address}','${c.contact}','${c.note}')">Edit</button>
+        <button onclick="deleteCustomer('${c.code}')">Delete</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function editCustomer(code,name,address,contact,note){
+  document.getElementById('c_code').value = code;
+  document.getElementById('c_name').value = name;
+  document.getElementById('c_address').value = address;
+  document.getElementById('c_contact').value = contact;
+  document.getElementById('c_note').value = note;
+  editCode = code;
+}
+
+async function addCustomer(){
+  const body = {
+    code: document.getElementById('c_code').value,
+    name: document.getElementById('c_name').value,
+    address: document.getElementById('c_address').value,
+    contact: document.getElementById('c_contact').value,
+    note: document.getElementById('c_note').value
+  };
+  await fetch(apiUrl, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  fetchCustomers();
+}
+
+async function updateCustomer(){
+  if(!editCode) { alert('Select a customer to edit'); return; }
+  const body = {
+    name: document.getElementById('c_name').value,
+    address: document.getElementById('c_address').value,
+    contact: document.getElementById('c_contact').value,
+    note: document.getElementById('c_note').value
+  };
+  await fetch(`${apiUrl}/${editCode}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  editCode = null;
+  fetchCustomers();
+}
+
+async function deleteCustomer(code){
+  if(!confirm('Delete this customer?')) return;
+  await fetch(`${apiUrl}/${code}`, { method:'DELETE' });
+  fetchCustomers();
+}
+
+fetchCustomers();
+</script>
+</body>
+</html>

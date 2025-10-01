@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Export Data CRM Full</title>
+<style>
+  body { font-family: Arial; margin: 20px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+  table, th, td { border: 1px solid #ccc; }
+  th, td { padding: 8px; text-align: left; }
+  input, button { padding: 5px; margin: 2px; }
+  h2 { margin-top: 40px; }
+</style>
+</head>
+<body>
+<h1>Mini Export Data CRM Full</h1>
+
+<!-- Customers -->
+<h2>Customers</h2>
+<table id="customersTable">
+  <thead>
+    <tr><th>Code</th><th>Name</th><th>Address</th><th>Contact</th><th>Note</th><th>Actions</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+<div>
+  <input type="text" id="c_code" placeholder="Code">
+  <input type="text" id="c_name" placeholder="Name">
+  <input type="text" id="c_address" placeholder="Address">
+  <input type="text" id="c_contact" placeholder="Contact">
+  <input type="text" id="c_note" placeholder="Note">
+  <button onclick="addCustomer()">Add</button>
+  <button onclick="updateCustomer()">Update</button>
+</div>
+
+<!-- Suppliers -->
+<h2>Suppliers</h2>
+<table id="suppliersTable">
+  <thead>
+    <tr><th>Code</th><th>Name</th><th>Address</th><th>Contact</th><th>Products</th><th>Note</th><th>Actions</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+<div>
+  <input type="text" id="s_code" placeholder="Code">
+  <input type="text" id="s_name" placeholder="Name">
+  <input type="text" id="s_address" placeholder="Address">
+  <input type="text" id="s_contact" placeholder="Contact">
+  <input type="text" id="s_products" placeholder="Products">
+  <input type="text" id="s_note" placeholder="Note">
+  <button onclick="addSupplier()">Add</button>
+  <button onclick="updateSupplier()">Update</button>
+</div>
+
+<!-- Products -->
+<h2>Products</h2>
+<table id="productsTable">
+  <thead>
+    <tr><th>Code</th><th>Name</th><th>Specs</th><th>Packing</th><th>Note</th><th>Actions</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+<div>
+  <input type="text" id="p_code" placeholder="Code">
+  <input type="text" id="p_name" placeholder="Name">
+  <input type="text" id="p_specs" placeholder="Specs">
+  <input type="text" id="p_packing" placeholder="Packing">
+  <input type="text" id="p_note" placeholder="Note">
+  <button onclick="addProduct()">Add</button>
+  <button onclick="updateProduct()">Update</button>
+</div>
+
+<!-- Pricing -->
+<h2>Pricing</h2>
+<table id="pricingTable">
+  <thead>
+    <tr><th>Product Code</th><th>Supplier Code</th><th>Price</th><th>MOQ</th><th>Shipping</th><th>Note</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+<div>
+  <input type="text" id="pr_product" placeholder="Product Code">
+  <input type="text" id="pr_supplier" placeholder="Supplier Code">
+  <input type="number" step="0.01" id="pr_price" placeholder="Price">
+  <input type="text" id="pr_moq" placeholder="MOQ">
+  <input type="text" id="pr_shipping" placeholder="Shipping">
+  <input type="text" id="pr_note" placeholder="Note">
+  <button onclick="addPricing()">Add</button>
+</div>
+
+<!-- Requests / Quotes -->
+<h2>Requests / Quotes</h2>
+<table id="requestsTable">
+  <thead>
+    <tr><th>Code</th><th>Customer</th><th>Product</th><th>Quantity</th><th>Price</th><th>Status</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+<div>
+  <input type="text" id="rq_code" placeholder="Request Code">
+  <input type="text" id="rq_customer" placeholder="Customer Code">
+  <input type="text" id="rq_product" placeholder="Product Code">
+  <input type="number" id="rq_quantity" placeholder="Quantity">
+  <input type="number" step="0.01" id="rq_price" placeholder="Price">
+  <input type="text" id="rq_status" placeholder="Status">
+  <button onclick="addRequest()">Add</button>
+</div>
+
+<script>
+const apiCustomers = 'http://localhost:3000/api/customers';
+const apiSuppliers = 'http://localhost:3000/api/suppliers';
+const apiProducts = 'http://localhost:3000/api/products';
+const apiPricing = 'http://localhost:3000/api/pricing';
+const apiRequests = 'http://localhost:3000/api/requests';
+
+let editCustomerCode=null, editSupplierCode=null, editProductCode=null;
+
+// ------------------- Customers -------------------
+async function fetchCustomers(){
+  const res = await fetch(apiCustomers);
+  const data = await res.json();
+  const tbody = document.querySelector('#customersTable tbody');
+  tbody.innerHTML='';
+  data.forEach(c=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${c.code}</td><td>${c.name}</td><td>${c.address}</td><td>${c.contact}</td><td>${c.note}</td>
+      <td>
+        <button onclick="editCustomer('${c.code}','${c.name}','${c.address}','${c.contact}','${c.note}')">Edit</button>
+        <button onclick="deleteCustomer('${c.code}')">Delete</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+function editCustomer(code,name,address,contact,note){
+  document.getElementById('c_code').value=code;
+  document.getElementById('c_name').value=name;
+  document.getElementById('c_address').value=address;
+  document.getElementById('c_contact').value=contact;
+  document.getElementById('c_note').value=note;
+  editCustomerCode=code;
+}
+async function addCustomer(){
+  const body={
+    code: document.getElementById('c_code').value,
+    name: document.getElementById('c_name').value,
+    address: document.getElementById('c_address').value,
+    contact: document.getElementById('c_contact').value,
+    note: document.getElementById('c_note').value
+  };
+  await fetch(apiCustomers,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  fetchCustomers();
+}
+async function updateCustomer(){
+  if(!editCustomerCode)return alert('Select customer to edit');
+  const body={
+    name: document.getElementById('c_name').value,
+    address: document.getElementById('c_address').value,
+    contact: document.getElementById('c_contact').value,
+    note: document.getElementById('c_note').value
+  };
+  await fetch(`${apiCustomers}/${editCustomerCode}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  editCustomerCode=null;
+  fetchCustomers();
+}
+async function deleteCustomer(code){
+  if(!confirm('Delete this customer?')) return;
+  await fetch(`${apiCustomers}/${code}`,{method:'DELETE'});
+  fetchCustomers();
+}
+
+// ------------------- Suppliers -------------------
+async function fetchSuppliers(){
+  const res = await fetch(apiSuppliers);
+  const data = await res.json();
+  const tbody = document.querySelector('#suppliersTable tbody');
+  tbody.innerHTML='';
+  data.forEach(s=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${s.code}</td><td>${s.name}</td><td>${s.address}</td><td>${s.contact}</td><td>${s.products}</td><td>${s.note}</td>
+      <td>
+        <button onclick="editSupplier('${s.code}','${s.name}','${s.address}','${s.contact}','${s.products}','${s.note}')">Edit</button>
+        <button onclick="deleteSupplier('${s.code}')">Delete</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+function editSupplier(code,name,address,contact,products,note){
+  document.getElementById('s_code').value=code;
+  document.getElementById('s_name').value=name;
+  document.getElementById('s_address').value=address;
+  document.getElementById('s_contact').value=contact;
+  document.getElementById('s_products').value=products;
+  document.getElementById('s_note').value=note;
+  editSupplierCode=code;
+}
+async function addSupplier(){
+  const body={
+    code: document.getElementById('s_code').value,
+    name: document.getElementById('s_name').value,
+    address: document.getElementById('s_address').value,
+    contact: document.getElementById('s_contact').value,
+    products: document.getElementById('s_products').value,
+    note: document.getElementById('s_note').value
+  };
+  await fetch(apiSuppliers,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  fetchSuppliers();
+}
+async function updateSupplier(){
+  if(!editSupplierCode)return alert('Select supplier to edit');
+  const body={
+    name: document.getElementById('s_name').value,
+    address: document.getElementById('s_address').value,
+    contact: document.getElementById('s_contact').value,
+    products: document.getElementById('s_products').value,
+    note: document.getElementById('s_note').value
+  };
+  await fetch(`${apiSuppliers}/${editSupplierCode}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  editSupplierCode=null;
+  fetchSuppliers();
+}
+async function deleteSupplier(code){
+  if(!confirm('Delete this supplier?')) return;
+  await fetch(`${apiSuppliers}/${code}`,{method:'DELETE'});
+  fetchSuppliers();
+}
+
+// ------------------- Products -------------------
+async function fetchProducts(){
+  const res=await fetch(apiProducts);
+  const data=await res.json();
+  const tbody=document.querySelector('#productsTable tbody');
+  tbody.innerHTML='';
+  data.forEach(p=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${p.code}</td><td>${p.name}</td><td>${p.specs}</td><td>${p.packing}</td><td>${p.note}</td>
+      <td>
+        <button onclick="editProduct('${p.code}','${p.name}','${p.specs}','${p.packing}','${p.note}')">Edit</button>
+        <button onclick="deleteProduct('${p.code}')">Delete</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+function editProduct(code,name,specs,packing,note){
+  document.getElementById('p_code').value=code;
+  document.getElementById('p_name').value=name;
+  document.getElementById('p_specs').value=specs;
+  document.getElementById('p_packing').value=packing;
+  document.getElementById('p_note').value=note;
+  editProductCode=code;
+}
+async function addProduct(){
+  const body={
+    code: document.getElementById('p_code').value,
+    name: document.getElementById('p_name').value,
+    specs: document.getElementById('p_specs').value,
+    packing: document.getElementById('p_packing').value,
+    note: document.getElementById('p_note').value
+  };
+  await fetch(apiProducts,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  fetchProducts();
+}
+async function updateProduct(){
+  if(!editProductCode)return alert('Select product to edit');
+  const body={
+    name: document.getElementById('p_name').value,
+    specs: document.getElementById('p_specs').value,
+    packing: document.getElementById('p_packing').value,
+    note: document.getElementById('p_note').value
+  };
+  await fetch(`${apiProducts}/${editProductCode}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  editProductCode=null;
+  fetchProducts();
+}
+async function deleteProduct(code){
+  if(!confirm('Delete this product?')) return;
+  await fetch(`${apiProducts}/${code}`,{method:'DELETE'});
+  fetchProducts();
+}
+
+// ------------------- Pricing -------------------
+async function fetchPricing(){
+  const res=await fetch(apiPricing);
+  const data=await res.json();
+  const tbody=document.querySelector('#pricingTable tbody');
+  tbody.innerHTML='';
+  data.forEach(pr=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${pr.product_code}</td><td>${pr.supplier_code}</td><td>${pr.price}</td><td>${pr.moq}</td><td>${pr.shipping}</td><td>${pr.note}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+async function addPricing(){
+  const body={
+    product_code: document.getElementById('pr_product').value,
+    supplier_code: document.getElementById('pr_supplier').value,
+    price: parseFloat(document.getElementById('pr_price').value),
+    moq: document.getElementById('pr_moq').value,
+    shipping: document.getElementById('pr_shipping').value,
+    note: document.getElementById('pr_note').value
+  };
+  await fetch(apiPricing,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  fetchPricing();
+}
+
+// ------------------- Requests -------------------
+async function fetchRequests(){
+  const res=await fetch(apiRequests);
+  const data=await res.json();
+  const tbody=document.querySelector('#requestsTable tbody');
+  tbody.innerHTML='';
+  data.forEach(rq=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${rq.code}</td><td>${rq.customer_code}</td><td>${rq.product_code}</td><td>${rq.quantity}</td><td>${rq.price}</td><td>${rq.status}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+async function addRequest(){
+  const body={
+    code: document.getElementById('rq_code').value,
+    customer_code: document.getElementById('rq_customer').value,
+    product_code: document.getElementById('rq_product').value,
+    quantity: parseInt(document.getElementById('rq_quantity').value),
+    price: parseFloat(document.getElementById('rq_price').value),
+    status: document.getElementById('rq_status').value
+  };
+  await fetch(apiRequests,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  fetchRequests();
+}
+
+// ------------------- Init -------------------
+fetchCustomers();
+fetchSuppliers();
+fetchProducts();
+fetchPricing();
+fetchRequests();
+// ------------------- Filter Customers -------------------
+function filterCustomers(){
+  const input = document.getElementById('searchCustomer').value.toLowerCase();
+  const rows = document.querySelectorAll('#customersTable tbody tr');
+  rows.forEach(row=>{
+    const tds = row.querySelectorAll('td');
+    const match = [...tds].some(td=>td.textContent.toLowerCase().includes(input));
+    row.style.display = match ? '' : 'none';
+  });
+}
+
+// ------------------- Filter Suppliers -------------------
+function filterSuppliers(){
+  const input = document.getElementById('searchSuppliers').value.toLowerCase();
+  const rows = document.querySelectorAll('#suppliersTable tbody tr');
+  rows.forEach(row=>{
+    const tds = row.querySelectorAll('td');
+    const match = [...tds].some(td=>td.textContent.toLowerCase().includes(input));
+    row.style.display = match ? '' : 'none';
+  });
+}
+
+// ------------------- Filter Products -------------------
+function filterProducts(){
+  const input = document.getElementById('searchProducts').value.toLowerCase();
+  const rows = document.querySelectorAll('#productsTable tbody tr');
+  rows.forEach(row=>{
+    const tds = row.querySelectorAll('td');
+    const match = [...tds].some(td=>td.textContent.toLowerCase().includes(input));
+    row.style.display = match ? '' : 'none';
+  });
+}
+
+// ------------------- Filter Pricing -------------------
+function filterPricing(){
+  const input = document.getElementById('searchPricing').value.toLowerCase();
+  const rows = document.querySelectorAll('#pricingTable tbody tr');
+  rows.forEach(row=>{
+    const tds = row.querySelectorAll('td');
+    const match = [...tds].some(td=>td.textContent.toLowerCase().includes(input));
+    row.style.display = match ? '' : 'none';
+  });
+}
+
+// ------------------- Filter Requests -------------------
+function filterRequests(){
+  const input = document.getElementById('searchRequests').value.toLowerCase();
+  const rows = document.querySelectorAll('#requestsTable tbody tr');
+  rows.forEach(row=>{
+    const tds = row.querySelectorAll('td');
+    const match = [...tds].some(td=>td.textContent.toLowerCase().includes(input));
+    row.style.display = match ? '' : 'none';
+  });
+}
+
+</script>
+</body>
+</html>
